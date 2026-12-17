@@ -117,7 +117,8 @@ function extractType(s) {
 }
 
 function extractDefault(s) {
-  const m = s.match(/DEFAULT\s+(.+?)(?=\s+(?:NOT|NULL|PRIMARY|UNIQUE|REFERENCES|CHECK|CONSTRAINT|GENERATED|,|$))/i);
+  // The default ends at the next column keyword or at the end of the definition.
+  const m = s.match(/DEFAULT\s+(.+?)(?=\s+(?:NOT|NULL|PRIMARY|UNIQUE|REFERENCES|CHECK|CONSTRAINT|GENERATED)|\s*$)/i);
   return m ? m[1].trim() : null;
 }
 
