@@ -1,170 +1,101 @@
 # Postgres Visualizer
 
-A real-time SQL schema editor and interactive ER diagram visualizer built with React. Write or paste PostgreSQL DDL and instantly see your database structure come to life.
+A browser tool that draws an ER diagram from a subset of PostgreSQL DDL. Type or paste `CREATE TABLE`, `CREATE TYPE ... AS ENUM` and `CREATE INDEX` statements on the left; the diagram on the right updates as you type. It reads text only: it does not connect to a database.
 
-![Built with React](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-DDL-4169e1?logo=postgresql&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-green)
+![The users/orders example: two tables, a foreign key from orders.user_id to users.id, and the detail panel for orders](docs/screenshot.png)
 
----
+## Quick start
 
-## Features
-
-### SQL Editor
-
-- Full syntax highlighting with Catppuccin Mocha color theme
-- Line numbers with synchronized scrolling
-- Tab key support (2-space indent)
-- Real-time parsing — diagram updates as you type
-- Token-level highlighting for keywords, strings, numbers, comments, identifiers, operators, and built-in functions
-
-### ER Diagram Visualizer
-
-- Interactive SVG canvas with pan (click-drag background) and zoom (scroll wheel or buttons)
-- Draggable table and enum nodes — rearrange layout freely
-- Foreign key relationships rendered as curved Bézier paths with directional arrows
-- Hover highlighting — hover a table to spotlight its connections and fade unrelated nodes
-- Click any table to open a detail panel showing columns, constraints, indexes, and foreign keys
-- Enum types displayed as distinct styled boxes
-- Column badges for PK, FK, NOT NULL, UNIQUE, DEFAULT, and GENERATED
-
-### File Operations
-
-- **Open** — load any `.sql` file from disk
-- **Save** — download current editor content with the current filename
-- **Save As** — download with a custom filename
-- **Export SVG** — export the current diagram as an SVG image
-
-### Schema Stats
-
-- Live stats bar showing total tables, enums, columns, relations, and indexes at a glance
-
----
-
-## Quick Start
-
-### Option 1: Vite + React (Recommended)
+Requires Node.js 20 or newer (CI uses Node 22).
 
 ```bash
-npm create vite@latest sql-schema-studio -- --template react
-cd sql-schema-studio
-npm install
-```
-
-Replace `src/App.jsx` with the contents of `sql-schema-visualizer.jsx`, then:
-
-```bash
+git clone https://github.com/Xyloforge/postgres-visualizer.git
+cd postgres-visualizer
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser.
+Open the URL Vite prints (normally <http://localhost:5173>). On first load the editor contains a built-in demo schema (six tables and two enums); the **Demo** button brings it back at any time.
 
-### Option 2: Add to an existing React project
+## Try the example
 
-Copy `sql-schema-visualizer.jsx` into your project and import the default export as your root or page component.
+1. Click **Clear**.
+2. Paste the contents of [`examples/users-orders.sql`](examples/users-orders.sql):
 
----
+```sql
+CREATE TABLE users (
+    id         BIGSERIAL   PRIMARY KEY,
+    email      TEXT        NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
-## Supported SQL Syntax
+CREATE TABLE orders (
+    id          BIGSERIAL   PRIMARY KEY,
+    user_id     BIGINT      NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    status      TEXT        NOT NULL DEFAULT 'pending',
+    total_cents INTEGER     NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT chk_orders_total CHECK (total_cents >= 0)
+);
 
-### Fully Supported (PostgreSQL)
-
-| Feature                                | Example                                                                     |
-| -------------------------------------- | --------------------------------------------------------------------------- |
-| `CREATE TABLE`                         | columns, inline constraints                                                 |
-| `CREATE TYPE ... AS ENUM`              | custom enum types                                                           |
-| `PRIMARY KEY`                          | inline and table-level                                                      |
-| `REFERENCES` / `FOREIGN KEY`           | with `ON DELETE CASCADE / SET NULL`                                         |
-| `UNIQUE`                               | inline, table-level, and partial unique indexes                             |
-| `CHECK`                                | named and unnamed constraints                                               |
-| `NOT NULL` / `DEFAULT`                 | all default expressions                                                     |
-| `GENERATED ALWAYS AS ... STORED`       | computed columns                                                            |
-| `CREATE INDEX` / `CREATE UNIQUE INDEX` | including `WHERE` clause (partial)                                          |
-| PostgreSQL types                       | `UUID`, `TIMESTAMPTZ`, `TEXT[]`, `BIGSERIAL`, `NUMERIC(p,s)`, `JSONB`, etc. |
-
-### Partially Supported
-
-| Feature           | Notes                                                           |
-| ----------------- | --------------------------------------------------------------- |
-| Standard ANSI SQL | Basic `CREATE TABLE`, `REFERENCES`, `CHECK`, `UNIQUE` work fine |
-| Comments          | `--` single-line comments are highlighted and ignored by parser |
-
-### Not Supported
-
-| Feature                                   | Reason                                              |
-| ----------------------------------------- | --------------------------------------------------- |
-| MySQL `AUTO_INCREMENT`, `ENGINE=`         | MySQL-specific DDL syntax                           |
-| SQL Server `IDENTITY`, `GO`, `[brackets]` | T-SQL syntax                                        |
-| SQLite `AUTOINCREMENT`, `WITHOUT ROWID`   | SQLite-specific                                     |
-| `ALTER TABLE`                             | Only `CREATE` statements are parsed                 |
-| `CREATE VIEW` / `CREATE FUNCTION`         | Not included in ER diagram scope                    |
-| Backtick-quoted identifiers               | MySQL convention — use double quotes or plain names |
-
----
-
-## Usage Guide
-
-### Editor Panel
-
-Write or paste SQL DDL in the left panel. The parser runs on every keystroke and updates the diagram in real-time. Syntax errors will show a red banner below the toolbar.
-
-### Diagram Panel
-
-- **Pan** — click and drag the background
-- **Zoom** — scroll wheel, or use the `+` / `−` buttons (bottom-right)
-- **Move nodes** — click and drag any table or enum box
-- **Inspect** — click a table to open the detail sidebar with full column info, constraints, indexes, and foreign keys
-- **Reset view** — click the "Reset" button to restore default zoom and position
-
-### Relationship Lines
-
-- **Solid lines** (on hover) indicate highlighted active connections
-- **Dashed lines** show foreign key relationships at rest
-- **Circle** on the FK side, **arrow** on the PK side
-- Hover any table to highlight only its direct relationships
-
----
-
-## Project Structure
-
-```
-sql-schema-visualizer.jsx    # Single-file React application
-├── parseSQL()               # SQL DDL parser (enums, tables, indexes, constraints, FKs)
-├── highlightSQL()           # Token-based syntax highlighter
-├── SQLEditor                # Code editor component (textarea + highlight overlay)
-├── ERDiagram                # Interactive SVG diagram with drag/pan/zoom
-└── App                      # Main layout with toolbar, stats, split/tab view
+CREATE INDEX idx_orders_user_id ON orders (user_id);
 ```
 
----
+Expected result: the stats bar shows 2 tables, 8 columns, 1 FK and 1 index. A dashed line runs from `orders.user_id` to `users.id`. Clicking the `orders` card opens a panel with its columns (including `DEFAULT: 'pending'` and `ON DELETE CASCADE`), the `chk_orders_total` check, the index and the foreign key, and highlights the table's lines in the editor.
 
-## Tech Stack
+## What the parser reads
 
-- **React 18** — functional components with hooks
-- **SVG** — all diagram rendering (no canvas, no external libs)
-- **Zero dependencies** — no diagram library, no editor library, no build-time CSS
+The parser (`src/parser.js`) is regex-based. It reads these statements and ignores everything else without an error:
 
----
+| Statement | What it picks up |
+| :--- | :--- |
+| `CREATE TYPE name AS ENUM (...)` | Enum name and values |
+| `CREATE TABLE [IF NOT EXISTS] name (...)` | Columns with type, `NOT NULL`, `PRIMARY KEY`, `UNIQUE`, `DEFAULT`, `GENERATED ALWAYS`, inline `REFERENCES t (col)` with `ON DELETE`; table-level `PRIMARY KEY (...)`, `UNIQUE (...)`, `CHECK (...)` and `FOREIGN KEY (...) REFERENCES t (...)`, named or unnamed |
+| `CREATE [UNIQUE] INDEX [IF NOT EXISTS] name ON table (cols) [WHERE ...]` | Index name, table, columns, uniqueness, partial `WHERE` clause |
 
-## Customization
+Known gaps (these produce no error; the statement or column is just missing from the diagram):
 
-### Colors
+- **Quoted identifiers** (`"Order Items"`) and **schema-qualified names** (`public.users`) are not recognised. A table with such a name is skipped; a column with a quoted name is left out of its table.
+- **`ALTER TABLE`** is ignored, so foreign keys added with `ALTER TABLE ... ADD CONSTRAINT` do not appear. `pg_dump` output uses both schema-qualified names and `ALTER TABLE` constraints, so it mostly will not render.
+- `REFERENCES t` without a column list, `ON DELETE` on table-level foreign keys, and inline column `CHECK` constraints are not captured.
+- Indexes with `USING` (for example `USING gin`) and expression indexes such as `(lower(email))` are skipped.
+- Views, functions, triggers, `CREATE TEMP/UNLOGGED TABLE`, and MySQL, SQL Server or SQLite syntax are not supported.
+- Only `--` comments inside a table body are stripped. A commented-out `CREATE TABLE` line at the top level is still drawn; `/* */` comments are not handled.
 
-The app uses Catppuccin Mocha palette. To change colors, modify the constants at the top of the file:
+## Using the diagram
 
-- `TOKEN_COLORS` — syntax highlighting colors
-- `TABLE_COLORS` — table header colors in the diagram
-- Background colors are inline (`#11111b`, `#1e1e2e`, `#181825`, `#313244`)
+- **Move cards**: drag a table or enum card. Positions are saved per table name.
+- **Pan**: drag the background, or hold Space and drag anywhere.
+- **Zoom**: scroll wheel, or the `+` / `−` buttons. **Reset** restores zoom and pan; **Reset Layout** returns cards to the default grid.
+- **Select**: click a card to open its detail panel; Shift+click or Shift+drag a box to select several cards and move them together.
+- **Hover** a table to highlight its relationships.
+- **Toolbar**: toggle split or single view, **Copy SQL**, **Download .sql**, **Clear**, **Demo**.
 
-### Layout
+The **Brainstorm** tab is a separate freehand canvas ([Excalidraw](https://github.com/excalidraw/excalidraw)) for sketching. It is not connected to the schema.
 
-- `TABLE_W` — table card width (default: 290px)
-- `COL_H` — row height per column (default: 26px)
-- `HEADER_H` — table header height (default: 38px)
-- Grid column count is set in `layoutPositions()` (default: 4 columns)
+### What is stored
 
----
+Everything stays in the browser's `localStorage`: the editor text (`pg-schema-studio-sql`), card positions (`pg-schema-studio-positions`) and the Brainstorm drawing (`pg-schema-brainstorm`). The app has no backend. Clearing site data resets all three.
+
+## Development
+
+```bash
+npm test        # parser tests (Node's built-in test runner)
+npm run build   # production build into dist/
+```
+
+CI runs `npm ci`, `npm test` and `npm run build` on every push and pull request.
+
+| Path | Contents |
+| :--- | :--- |
+| `src/parser.js` | DDL parser |
+| `src/parser.test.js` | Fixture-based parser tests |
+| `src/App.jsx` | Editor with syntax highlighting, SVG diagram, detail panel, toolbar |
+| `src/Brainstorm.jsx` | Excalidraw canvas |
+| `examples/users-orders.sql` | Example schema used in this README and in the tests |
+
+Built with React 18 and Vite 6. The diagram is plain SVG with no diagram library; Excalidraw is the only runtime dependency besides React.
 
 ## License
 
-MIT
+No license has been chosen yet.
